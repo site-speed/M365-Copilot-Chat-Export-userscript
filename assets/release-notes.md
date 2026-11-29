@@ -1,18 +1,12 @@
-# M365 Copilot Chat Conversation Exporter v1.0.43
+# M365 Copilot Chat Conversation Exporter v1.0.44
 
-Supports the redirected Microsoft 365 Copilot Chat web address, `copilot.cloud.microsoft`.
+Adds a minimize control so the exporter panel can get out of the way while you use Copilot Chat.
 
 ## What it does
 
 Exports the current Microsoft 365 work/school Copilot Chat conversation as readable Markdown and a raw JSON companion Markdown file.
 
-## Improvements
-
-- Runs on `copilot.cloud.microsoft` after the Microsoft 365 Copilot web URL change.
-- Keeps running on `m365.cloud.microsoft`, `microsoft365.com`, and `www.microsoft365.com` for tenants that have not been redirected.
-- Treats only URLs that carry a real conversation identifier as an exportable chat, so unrelated query parameters no longer select the wrong conversation.
-- Detects the conversation download call when it is served from the app's own `*.cloud.microsoft` host.
-- Personal Copilot (`copilot.microsoft.com`) remains outside this tool's scope.
+The panel can now be minimized from its header. When minimized, it becomes a small `M365 Export` chip at the right edge of the window, leaving Copilot's submit and stop controls unobstructed.
 
 ## Install
 
@@ -32,7 +26,8 @@ https://github.com/site-speed/M365-Copilot-Chat-Export-userscript
 
 ## Notes
 
-- Supports the Microsoft 365 Copilot web URL redirect from the August–November 2026 rollout.
+- Use the `–` button in the panel header to minimize the exporter, then the `M365 Export` chip to restore it.
+- The minimized state is remembered across page refreshes.
+- Runs on `copilot.cloud.microsoft` as well as the legacy Microsoft 365 Copilot Chat hosts.
 - Confirm the update in Tampermonkey or Violentmonkey, then refresh the Copilot Chat tab.
-- Keeps opaque sync, telemetry, request, and service-envelope fields JSON-only.
 - Exported files may contain sensitive work data and should be handled carefully.

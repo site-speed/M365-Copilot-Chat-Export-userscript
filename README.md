@@ -17,7 +17,7 @@
 ![Contributors (unique)](https://img.shields.io/badge/Contributors%20(unique)-2-blue?labelColor=555) ![Active contributors (last 30d)](https://img.shields.io/badge/Active%20contributors%20(last%2030d)-2-blue?labelColor=555)
 <!-- end user badges -->
 
-Version: **v1.0.43**
+Version: **v1.0.44**
 
 Export the current Microsoft 365 Copilot Chat conversation to readable Markdown and raw JSON Markdown files.
 
@@ -29,6 +29,8 @@ This userscript adds a small exporter panel to Microsoft 365 Copilot Chat pages.
 2. a raw JSON Markdown companion (`.json.md`) as the complete local backup.
 
 The readable Markdown is designed to be compact and useful to humans. The raw JSON companion is the most complete record and should be kept with the Markdown export.
+
+The panel can be minimized from its header. A small `M365 Export` chip at the right edge restores it, and the minimized state is remembered across page refreshes.
 
 ## Screenshot
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         M365 Copilot Chat Conversation Exporter
 // @namespace    https://github.com/site-speed/M365-Copilot-Chat-Export-userscript
-// @version 1.0.43
+// @version 1.0.44
 // @description  Export the current Microsoft 365 Copilot Chat conversation to readable Markdown and raw JSON Markdown files.
 // @author       Tim Moss
 // @license      MIT
@@ -19,8 +19,9 @@
 (function () {
   "use strict";
 
-  const SCRIPT_VERSION = "1.0.43";
+  const SCRIPT_VERSION = "1.0.44";
   const SETTINGS_KEY = "m365ce_export_settings_v9";
+  const MINIMIZED_KEY = "m365ce_panel_minimized";
 
   // --------------------
   // Renderer invariants (v1)
@@ -61,6 +62,26 @@
   function applyUnclassifiedRecordSetting(enabled) {
     settings.includeUnclassifiedRecords = !!enabled;
     saveSettings(settings);
+  }
+
+  function isPanelMinimized() {
+    try {
+      return localStorage.getItem(MINIMIZED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function setPanelMinimizedState(minimized) {
+    try {
+      if (minimized) {
+        localStorage.setItem(MINIMIZED_KEY, "1");
+      } else {
+        localStorage.removeItem(MINIMIZED_KEY);
+      }
+    } catch {
+      // ignore
+    }
   }
 
   function setExportOptions(options = {}) {
@@ -4218,9 +4239,35 @@
       "min-width:360px",
     ].join(";");
 
+    const titleRow = document.createElement("div");
+    titleRow.style.cssText = "display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:6px;";
+
     const title = document.createElement("div");
     title.textContent = `M365 Copilot Chat Conversation Export v${SCRIPT_VERSION}`;
-    title.style.cssText = "font-weight:700;color:#9d8aff;margin-bottom:6px;";
+    title.style.cssText = "font-weight:700;color:#9d8aff;";
+
+    const minimizeButton = document.createElement("button");
+    minimizeButton.type = "button";
+    minimizeButton.id = "m365ce-minimize";
+    minimizeButton.textContent = "–";
+    minimizeButton.title = "Minimize exporter panel";
+    minimizeButton.setAttribute("aria-label", "Minimize exporter panel");
+    minimizeButton.style.cssText = [
+      "width:22px",
+      "height:20px",
+      "padding:0",
+      "border:1px solid #3a3a5c",
+      "border-radius:5px",
+      "background:#252545",
+      "color:#e0e0e0",
+      "cursor:pointer",
+      "font-weight:700",
+      "line-height:16px",
+      "flex:0 0 auto",
+    ].join(";");
+    minimizeButton.addEventListener("click", () => {
+      applyPanelMinimized(true);
+    });
 
     const status = document.createElement("div");
     status.id = "m365ce-status";
@@ -4359,14 +4406,55 @@
       }
     });
 
-    panel.appendChild(title);
+    panel.appendChild(titleRow);
     panel.appendChild(status);
     panel.appendChild(currentChat);
     panel.appendChild(opts);
     panel.appendChild(btn);
 
+    const restoreButton = document.createElement("button");
+    restoreButton.type = "button";
+    restoreButton.id = "m365ce-restore";
+    restoreButton.textContent = "M365 Export ▴";
+    restoreButton.title = "Restore exporter panel";
+    restoreButton.setAttribute("aria-label", "Restore exporter panel");
+    restoreButton.style.cssText = [
+      "padding:8px 6px",
+      "border:1px solid #3a3a5c",
+      "border-radius:8px",
+      "background:#1a1a2e",
+      "color:#9d8aff",
+      "cursor:pointer",
+      "font-weight:700",
+      "font-size:11px",
+      "white-space:nowrap",
+      "box-shadow:0 4px 20px rgba(0,0,0,0.35)",
+    ].join(";");
+    restoreButton.addEventListener("click", () => {
+      applyPanelMinimized(false);
+    });
+
+    function applyPanelMinimized(minimized) {
+      panel.hidden = !!minimized;
+      restoreButton.hidden = !minimized;
+      if (minimized) {
+        wrap.style.bottom = "auto";
+        wrap.style.top = "50%";
+        wrap.style.right = "0";
+        wrap.style.transform = "translateY(-50%)";
+      } else {
+        wrap.style.bottom = "16px";
+        wrap.style.top = "auto";
+        wrap.style.right = "16px";
+        wrap.style.transform = "";
+      }
+      setPanelMinimizedState(minimized);
+    }
+
     wrap.appendChild(panel);
+    wrap.appendChild(restoreButton);
     document.body.appendChild(wrap);
+    applyPanelMinimized(isPanelMinimized());
     updateCurrentChatInfo();
     scheduleCurrentChatResolution(250);
   }
