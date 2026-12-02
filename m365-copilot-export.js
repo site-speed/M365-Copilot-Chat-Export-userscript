@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         M365 Copilot Chat Conversation Exporter
 // @namespace    https://github.com/site-speed/M365-Copilot-Chat-Export-userscript
-// @version 1.0.44
+// @version 1.0.45
 // @description  Export the current Microsoft 365 Copilot Chat conversation to readable Markdown and raw JSON Markdown files.
 // @author       Tim Moss
 // @license      MIT
@@ -19,7 +19,7 @@
 (function () {
   "use strict";
 
-  const SCRIPT_VERSION = "1.0.44";
+  const SCRIPT_VERSION = "1.0.45";
   const SETTINGS_KEY = "m365ce_export_settings_v9";
   const MINIMIZED_KEY = "m365ce_panel_minimized";
 
@@ -4268,6 +4268,9 @@
     minimizeButton.addEventListener("click", () => {
       applyPanelMinimized(true);
     });
+
+    titleRow.appendChild(title);
+    titleRow.appendChild(minimizeButton);
 
     const status = document.createElement("div");
     status.id = "m365ce-status";
