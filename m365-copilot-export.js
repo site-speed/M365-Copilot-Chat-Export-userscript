@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         M365 Copilot Chat Conversation Exporter
 // @namespace    https://github.com/site-speed/M365-Copilot-Chat-Export-userscript
-// @version 1.0.45
+// @version 1.0.46
 // @description  Export the current Microsoft 365 Copilot Chat conversation to readable Markdown and raw JSON Markdown files.
 // @author       Tim Moss
 // @license      MIT
@@ -19,7 +19,7 @@
 (function () {
   "use strict";
 
-  const SCRIPT_VERSION = "1.0.45";
+  const SCRIPT_VERSION = "1.0.46";
   const SETTINGS_KEY = "m365ce_export_settings_v9";
   const MINIMIZED_KEY = "m365ce_panel_minimized";
 
@@ -4218,12 +4218,21 @@
       return;
     }
 
+    // Panel geometry: sit just below Copilot's Share/Settings header row and
+    // clear of the window scrollbar. Shared by the expanded panel and the
+    // minimized chip so both stay in the same visual track.
+    const PANEL_TOP_PX = 72;
+    const PANEL_RIGHT_PX = 24;
+    const PANEL_PADDING_Y_PX = 10;
+    const PANEL_PADDING_X_PX = 12;
+
     const wrap = document.createElement("div");
     wrap.id = "m365ce-ui";
     wrap.style.cssText = [
       "position:fixed",
-      "bottom:16px",
-      "right:16px",
+      `top:${PANEL_TOP_PX}px`,
+      `right:${PANEL_RIGHT_PX}px`,
+      "bottom:auto",
       "z-index:999999",
       "font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif",
       "font-size:12px",
@@ -4234,7 +4243,7 @@
       "background:#1a1a2e",
       "color:#e0e0e0",
       "border-radius:10px",
-      "padding:10px 12px",
+      `padding:${PANEL_PADDING_Y_PX}px ${PANEL_PADDING_X_PX}px`,
       "box-shadow:0 4px 20px rgba(0,0,0,0.35)",
       "min-width:360px",
     ].join(";");
@@ -4422,14 +4431,16 @@
     restoreButton.title = "Restore exporter panel";
     restoreButton.setAttribute("aria-label", "Restore exporter panel");
     restoreButton.style.cssText = [
-      "padding:8px 6px",
+      "height:20px",
+      "padding:0 8px",
       "border:1px solid #3a3a5c",
-      "border-radius:8px",
+      "border-radius:5px",
       "background:#1a1a2e",
       "color:#9d8aff",
       "cursor:pointer",
       "font-weight:700",
       "font-size:11px",
+      "line-height:18px",
       "white-space:nowrap",
       "box-shadow:0 4px 20px rgba(0,0,0,0.35)",
     ].join(";");
@@ -4438,20 +4449,34 @@
     });
 
     function applyPanelMinimized(minimized) {
-      panel.hidden = !!minimized;
-      restoreButton.hidden = !minimized;
-      if (minimized) {
+      if (!minimized) {
+        panel.hidden = false;
+        restoreButton.hidden = true;
+        wrap.style.left = "auto";
+        wrap.style.top = `${PANEL_TOP_PX}px`;
+        wrap.style.right = `${PANEL_RIGHT_PX}px`;
         wrap.style.bottom = "auto";
-        wrap.style.top = "50%";
-        wrap.style.right = "0";
-        wrap.style.transform = "translateY(-50%)";
-      } else {
-        wrap.style.bottom = "16px";
-        wrap.style.top = "auto";
-        wrap.style.right = "16px";
         wrap.style.transform = "";
+        setPanelMinimizedState(false);
+        return;
       }
-      setPanelMinimizedState(minimized);
+
+      // Anchor the chip on the minimize button's own box so the panel appears
+      // to collapse into the control that hid it. Measured while the panel is
+      // still rendered, with a fixed fallback when no layout box exists yet.
+      const anchor = minimizeButton.getBoundingClientRect();
+      const hasAnchor = anchor.width > 0 && anchor.height > 0;
+      const chipTop = hasAnchor ? anchor.top : PANEL_TOP_PX + PANEL_PADDING_Y_PX;
+      const chipRight = hasAnchor ? Math.max(0, window.innerWidth - anchor.right) : PANEL_RIGHT_PX + PANEL_PADDING_X_PX;
+
+      panel.hidden = true;
+      restoreButton.hidden = false;
+      wrap.style.left = "auto";
+      wrap.style.top = `${chipTop}px`;
+      wrap.style.right = `${chipRight}px`;
+      wrap.style.bottom = "auto";
+      wrap.style.transform = "";
+      setPanelMinimizedState(true);
     }
 
     wrap.appendChild(panel);
