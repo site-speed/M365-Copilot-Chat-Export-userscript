@@ -1,12 +1,12 @@
-# M365 Copilot Chat Conversation Exporter v1.0.45
+# M365 Copilot Chat Conversation Exporter v1.0.46
 
-Restores the exporter panel header so the version title and the minimize button are visible again.
+Moves the exporter panel to the top-right so it stays clear of Copilot's send control, and makes the minimized chip appear where the minimize button was.
 
 ## What it does
 
 Exports the current Microsoft 365 work/school Copilot Chat conversation as readable Markdown and a raw JSON companion Markdown file.
 
-The panel header shows the script title on the left and the minimize button on the right. When minimized, the panel becomes a small `M365 Export` chip at the right edge of the window, leaving Copilot's submit and stop controls unobstructed.
+The panel now sits just below Copilot's Share and Settings icons, clear of the scrollbar and the send button. Minimizing it replaces the title-row button in place with a compact `M365 Export` chip; clicking the chip restores the full panel.
 
 ## Install
 
@@ -26,8 +26,8 @@ https://github.com/site-speed/M365-Copilot-Chat-Export-userscript
 
 ## Notes
 
-- Use the `–` button in the panel header to minimize the exporter, then the `M365 Export` chip to restore it.
-- The panel header title and minimize button are present again in this release.
+- The panel no longer sits in the bottom-right corner, so it cannot cover Copilot's send button.
+- The minimized chip lands on the minimize button's position and stays inset from the window edge, clear of the scrollbar.
 - The minimized state is remembered across page refreshes.
 - Runs on `copilot.cloud.microsoft` as well as the legacy Microsoft 365 Copilot Chat hosts.
 - Confirm the update in Tampermonkey or Violentmonkey, then refresh the Copilot Chat tab.
