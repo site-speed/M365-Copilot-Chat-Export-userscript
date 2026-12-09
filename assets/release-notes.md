@@ -1,12 +1,12 @@
-# M365 Copilot Chat Conversation Exporter v1.0.46
+# M365 Copilot Chat Conversation Exporter v1.0.47
 
-Moves the exporter panel to the top-right so it stays clear of Copilot's send control, and makes the minimized chip appear where the minimize button was.
+Adds a sign-in check so Export is only offered when the signed-in account can read Microsoft 365 Copilot, and a personal Microsoft account gets a work or school sign-in message instead of a failed export.
 
 ## What it does
 
 Exports the current Microsoft 365 work/school Copilot Chat conversation as readable Markdown and a raw JSON companion Markdown file.
 
-The panel now sits just below Copilot's Share and Settings icons, clear of the scrollbar and the send button. Minimizing it replaces the title-row button in place with a compact `M365 Export` chip; clicking the chip restores the full panel.
+Before offering Export, the panel checks whether the signed-in account has Microsoft 365 Copilot access. A personal Microsoft account shows a work or school account requirement and Export stays disabled. An unreadable or incomplete sign-in state does not block Export, so a temporary token-cache problem cannot disable a working work or school session. Error messages no longer include internal token audience values.
 
 ## Install
 
@@ -26,8 +26,9 @@ https://github.com/site-speed/M365-Copilot-Chat-Export-userscript
 
 ## Notes
 
-- The panel no longer sits in the bottom-right corner, so it cannot cover Copilot's send button.
-- The minimized chip lands on the minimize button's position and stays inset from the window edge, clear of the scrollbar.
+- A work or school account with Microsoft 365 Copilot access is required for export.
+- A personal Microsoft account is detected and blocked with sign-in guidance instead of a failed export.
+- The panel sits in the top-right corner, clear of Copilot's send control, and the minimized chip can be restored from the same position.
 - The minimized state is remembered across page refreshes.
 - Runs on `copilot.cloud.microsoft` as well as the legacy Microsoft 365 Copilot Chat hosts.
 - Confirm the update in Tampermonkey or Violentmonkey, then refresh the Copilot Chat tab.

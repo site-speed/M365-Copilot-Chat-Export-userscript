@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         M365 Copilot Chat Conversation Exporter
 // @namespace    https://github.com/site-speed/M365-Copilot-Chat-Export-userscript
-// @version 1.0.46
+// @version 1.0.47
 // @description  Export the current Microsoft 365 Copilot Chat conversation to readable Markdown and raw JSON Markdown files.
 // @author       Tim Moss
 // @license      MIT
@@ -19,7 +19,7 @@
 (function () {
   "use strict";
 
-  const SCRIPT_VERSION = "1.0.46";
+  const SCRIPT_VERSION = "1.0.47";
   const SETTINGS_KEY = "m365ce_export_settings_v9";
   const MINIMIZED_KEY = "m365ce_panel_minimized";
 
@@ -159,6 +159,14 @@
       return;
     }
     if (currentId) {
+      if (accountGate.blocked) {
+        setCurrentChatInfo(
+          "(work or school account required)",
+          currentId,
+          "sign-in required",
+        );
+        return;
+      }
       const state =
         currentChatResolveInFlightId === currentId
           ? "resolving title..."
@@ -188,6 +196,11 @@
       return;
     }
     if (currentChatResolveInFlightId === currentId) {
+      updateCurrentChatInfo();
+      return;
+    }
+    await refreshAccountGate();
+    if (accountGate.blocked) {
       updateCurrentChatInfo();
       return;
     }
@@ -3751,6 +3764,16 @@
   // MSAL token extraction
   // ---------------------------------------------------------------------------
 
+  const SUBSTRATE_AUDIENCE = "https://substrate.office.com/sydney";
+  // Well-known Microsoft Accounts (consumer) tenant. Used only to classify the
+  // current sign-in; never logged and never attached to exported output.
+  const MSA_CONSUMER_TENANT_ID = "9188040d-6c67-4c5b-b112-36a304b66dad";
+  const ACCOUNT_GATE_TTL_MS = 15000;
+  const SIGN_IN_REQUIRED_MESSAGE =
+    "Export needs a Microsoft 365 Copilot (work or school) sign-in. Sign in with a work or school account, then reload this page.";
+  const PERSONAL_ACCOUNT_MESSAGE =
+    "This chat is signed in with a personal Microsoft Account. Export needs a work or school account. Switch account in Copilot, then reload this page.";
+
   const getCookie = (key) =>
     document.cookie.match(`(^|;)\\s*${key}\\s*=\\s*([^;]+)`)?.pop() || "";
 
@@ -3913,11 +3936,10 @@
     }
   }
 
-  async function getAccessToken(msalIds) {
+  async function collectDecryptedTokens(clientIdHint) {
     const cookie = await getEncryptionCookie();
     const clientId =
-      msalIds?.clientId || "c0ab8ce9-e9a0-42e7-b064-33d422df41f1";
-    const targetAud = "https://substrate.office.com/sydney";
+      clientIdHint || getMsalIds().clientId || "c0ab8ce9-e9a0-42e7-b064-33d422df41f1";
     const candidates = [];
 
     function collectCandidates(storage, label) {
@@ -3945,7 +3967,7 @@
       // ignore
     }
 
-    const audiences = [];
+    const tokens = [];
 
     for (const entry of candidates) {
       let payload;
@@ -3984,29 +4006,123 @@
       if (!jwt?.aud) {
         continue;
       }
-      audiences.push({ key: entry.key, storage: entry.storage, aud: jwt.aud });
-
-      if (jwt.aud === targetAud) {
-        return {
-          token: parsed.secret,
-          tokenPayload: jwt,
-          cacheItem: parsed,
-          cacheKey: entry.key,
-          cacheStorage: entry.storage,
-          candidateAudiences: audiences,
-        };
-      }
+      tokens.push({
+        secret: parsed.secret,
+        jwt,
+        cacheItem: parsed,
+        cacheKey: entry.key,
+        cacheStorage: entry.storage,
+      });
     }
 
-    const audSummary = audiences
-      .map((x) => x.aud)
-      .filter(Boolean)
-      .join(", ");
-    throw new Error(
-      audSummary
-        ? `No Substrate token found (candidate audiences: ${audSummary})`
-        : "No decryptable MSAL access token found in browser storage",
+    return { tokens, cookie, clientId };
+  }
+
+  async function getAccessToken(msalIds) {
+    const { tokens } = await collectDecryptedTokens(msalIds?.clientId);
+    const match = tokens.find((entry) => entry.jwt.aud === SUBSTRATE_AUDIENCE);
+    if (match) {
+      return {
+        token: match.secret,
+        tokenPayload: match.jwt,
+        cacheItem: match.cacheItem,
+        cacheKey: match.cacheKey,
+        cacheStorage: match.cacheStorage,
+        candidateAudiences: tokens.map((entry) => ({
+          key: entry.cacheKey,
+          storage: entry.cacheStorage,
+          aud: entry.jwt.aud,
+        })),
+      };
+    }
+    throw new Error(SIGN_IN_REQUIRED_MESSAGE);
+  }
+
+  // Classifies the current sign-in without logging token values, audiences, or
+  // account identifiers. A personal Microsoft Account on the converged
+  // copilot.cloud.microsoft host can look URL-ready while having no Microsoft 365
+  // Copilot token, so the panel gates Export instead of failing after the click.
+  function classifyAccountTokens(tokens) {
+    if (!Array.isArray(tokens) || tokens.length === 0) {
+      return { blocked: false, accountType: "unknown", reason: "no-token-cache-entries" };
+    }
+    if (tokens.some((entry) => entry.jwt.aud === SUBSTRATE_AUDIENCE)) {
+      return { blocked: false, accountType: "work-or-school", reason: "substrate-token-present" };
+    }
+    const consumerTenant = tokens.some(
+      (entry) =>
+        entry.jwt.tid === MSA_CONSUMER_TENANT_ID ||
+        entry.cacheItem?.realm === MSA_CONSUMER_TENANT_ID,
     );
+    return {
+      blocked: true,
+      accountType: consumerTenant ? "personal" : "unknown",
+      reason: consumerTenant ? "personal-account" : "no-substrate-token",
+    };
+  }
+
+  let accountGate = { blocked: false, accountType: "unknown", reason: "unchecked" };
+  let accountGateCheckedAt = 0;
+  let accountGateInFlight = null;
+  let accountGateMessageShown = false;
+
+  function refreshAccountGate(force = false) {
+    if (accountGateInFlight) {
+      return accountGateInFlight;
+    }
+    if (!force && Date.now() - accountGateCheckedAt < ACCOUNT_GATE_TTL_MS) {
+      return Promise.resolve(accountGate);
+    }
+    accountGateInFlight = collectDecryptedTokens()
+      .then(({ tokens }) => {
+        accountGate = classifyAccountTokens(tokens);
+        return accountGate;
+      })
+      .catch(() => {
+        // A missing or undecryptable cache must not disable a working session.
+        accountGate = {
+          blocked: false,
+          accountType: "unknown",
+          reason: "token-cache-unavailable",
+        };
+        return accountGate;
+      })
+      .then((result) => {
+        accountGateCheckedAt = Date.now();
+        accountGateInFlight = null;
+        return result;
+      });
+    return accountGateInFlight;
+  }
+
+  function accountGateMessage() {
+    return accountGate.accountType === "personal"
+      ? PERSONAL_ACCOUNT_MESSAGE
+      : SIGN_IN_REQUIRED_MESSAGE;
+  }
+
+  function applyAccountGateToPanel() {
+    const btn = document.getElementById("m365ce-export-btn");
+    if (!btn) {
+      return;
+    }
+    if (accountGate.blocked) {
+      btn.disabled = true;
+      btn.textContent = "Export unavailable — work or school account required";
+      btn.style.opacity = "0.6";
+      btn.style.cursor = "not-allowed";
+      setStatus(accountGateMessage(), true);
+      accountGateMessageShown = true;
+      return;
+    }
+    btn.disabled = false;
+    btn.textContent = "Export conversation → .md + .json.md";
+    btn.style.opacity = "";
+    btn.style.cursor = "pointer";
+    if (accountGateMessageShown) {
+      setStatus("");
+      accountGateMessageShown = false;
+    }
   }
 
   async function getTokenAndIds() {
@@ -4311,6 +4427,7 @@
     opts.appendChild(rowUnclassified);
 
     const btn = document.createElement("button");
+    btn.id = "m365ce-export-btn";
     btn.textContent = "Export conversation → .md + .json.md";
     btn.style.cssText = [
       "width:100%",
@@ -4373,6 +4490,12 @@
         }
 
         if (!conv || (convId && conv?.conversationId !== convId)) {
+          await refreshAccountGate(true);
+          applyAccountGateToPanel();
+          if (accountGate.blocked) {
+            updateCurrentChatInfo();
+            return;
+          }
           setStatus("Fetching conversation...");
           const auth = await getTokenAndIds();
           conv = await substrateGetConversation(
@@ -4415,6 +4538,7 @@
         btn.style.background = "#1f3460";
         btn.style.boxShadow = "";
         btn.removeAttribute("aria-busy");
+        applyAccountGateToPanel();
       }
     });
 
@@ -4484,6 +4608,10 @@
     document.body.appendChild(wrap);
     applyPanelMinimized(isPanelMinimized());
     updateCurrentChatInfo();
+    refreshAccountGate().then(() => {
+      applyAccountGateToPanel();
+      updateCurrentChatInfo();
+    });
     scheduleCurrentChatResolution(250);
   }
 
